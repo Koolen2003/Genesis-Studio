@@ -1,0 +1,460 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Genesis Studio - 3D Viewer</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: #0d111b;
+    color: #edf0fa;
+    font-family: Arial, sans-serif;
+}
+
+header {
+    height: 70px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    background: #151b29;
+    border-bottom: 1px solid #293248;
+}
+
+.logo {
+    color: #a78bfa;
+    font-weight: bold;
+    font-size: 20px;
+}
+
+button {
+    background: #805ad5;
+    border: 0;
+    border-radius: 7px;
+    padding: 11px 16px;
+    color: white;
+    cursor: pointer;
+}
+
+button:hover { background: #9873ec; }
+
+.layout {
+    display: grid;
+    grid-template-columns: 1fr 260px;
+    min-height: calc(100vh - 70px);
+}
+
+.viewer-area {
+    padding: 20px;
+    min-width: 0;
+}
+
+.viewer {
+    position: relative;
+    height: min(72vh, 720px);
+    min-height: 350px;
+    background: #111827;
+    border: 1px solid #293248;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.overlay {
+    position: absolute;
+    top: 15px;
+    left: 15px;
+    color: #aeb8cb;
+    font-size: 13px;
+    pointer-events: none;
+}
+
+.toolbar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 15px 0;
+}
+
+.panel {
+    background: #171e2c;
+    border-left: 1px solid #293248;
+    padding: 22px;
+}
+
+.panel h3 { margin-top: 5px; }
+
+.muted {
+    color: #929db3;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.info {
+    background: #111725;
+    padding: 12px;
+    border-radius: 8px;
+    margin-top: 15px;
+    overflow-wrap: anywhere;
+}
+
+input[type=file] { display: none; }
+
+#status {
+    margin-top: 15px;
+    color: #86efac;
+    font-size: 13px;
+}
+
+@media(max-width: 800px) {
+    .layout { grid-template-columns: 1fr; }
+    .panel {
+        border-left: 0;
+        border-top: 1px solid #293248;
+    }
+}
+</style>
+
+<script type="importmap">
+{
+    "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+    }
+}
+</script>
+</head>
+
+<body>
+
+<header>
+    <div class="logo">✦ GENESIS STUDIO / 3D VIEWER</div>
+    <button onclick="location.href='/app'">Back to Dashboard</button>
+</header>
+
+<div class="layout">
+
+    <main class="viewer-area">
+
+        <h2>3D Asset Workspace</h2>
+        <p class="muted">
+            Preview and inspect your Blender models.
+        </p>
+
+        <div class="viewer" id="viewer">
+            <div class="overlay">
+                Left mouse: Rotate · Scroll: Zoom · Right mouse: Pan
+            </div>
+        </div>
+
+        <div class="toolbar">
+            <button id="loadButton">Load GLB / GLTF</button>
+            <button id="resetButton">Reset View</button>
+            <button id="cubeButton">Show Test Cube</button>
+            <input type="file" id="modelInput"
+                accept=".glb,.gltf,model/gltf-binary,model/gltf+json">
+        </div>
+
+        <p class="muted">
+            Supported formats: GLB and GLTF.
+        </p>
+
+        <div id="status">Preparing 3D viewer...</div>
+
+    </main>
+
+    <aside class="panel">
+        <h3>Asset Information</h3>
+
+        <p class="muted">
+            Details about the currently loaded model.
+        </p>
+
+        <div class="info">
+            <p class="muted">Filename</p>
+            <strong id="filename">No model loaded</strong>
+        </div>
+
+        <div class="info">
+            <p class="muted">Format</p>
+            <strong id="format">—</strong>
+        </div>
+
+        <div class="info">
+            <p class="muted">Size</p>
+            <strong id="size">—</strong>
+        </div>
+
+        <div class="info">
+            <p class="muted">Vertices</p>
+            <strong id="vertices">—</strong>
+        </div>
+
+        <div class="info">
+            <p class="muted">Meshes</p>
+            <strong id="meshes">—</strong>
+        </div>
+
+        <p class="muted" style="margin-top:25px">
+            Genesis Studio 0.0.3
+        </p>
+    </aside>
+
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+const viewer = document.getElementById("viewer");
+const status = document.getElementById("status");
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color("#111827");
+
+const camera = new THREE.PerspectiveCamera(
+    45,
+    viewer.clientWidth / viewer.clientHeight,
+    0.1,
+    1000
+);
+
+camera.position.set(4, 3, 5);
+
+const renderer = new THREE.WebGLRenderer({
+    antialias: true
+});
+
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(viewer.clientWidth, viewer.clientHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+viewer.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.target.set(0, 0.5, 0);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x46506b, 2));
+
+const light = new THREE.DirectionalLight(0xffffff, 2);
+light.position.set(5, 8, 5);
+scene.add(light);
+
+const grid = new THREE.GridHelper(10, 20, 0x66558f, 0x30384a);
+scene.add(grid);
+
+const loader = new GLTFLoader();
+
+let currentModel = null;
+let currentObjectURL = null;
+
+function setStatus(message, error = false) {
+    status.textContent = message;
+    status.style.color = error ? "#fca5a5" : "#86efac";
+}
+
+function clearModel() {
+    if (currentModel) {
+        scene.remove(currentModel);
+
+        currentModel.traverse(object => {
+            if (!object.isMesh) return;
+
+            object.geometry.dispose();
+
+            if (Array.isArray(object.material)) {
+                object.material.forEach(material => material.dispose());
+            } else if (object.material) {
+                object.material.dispose();
+            }
+        });
+
+        currentModel = null;
+    }
+}
+
+function updateInformation(name, extension, fileSize, model) {
+    let vertexCount = 0;
+    let meshCount = 0;
+
+    model.traverse(object => {
+        if (object.isMesh) {
+            meshCount++;
+
+            if (object.geometry.attributes.position) {
+                vertexCount += object.geometry.attributes.position.count;
+            }
+        }
+    });
+
+    document.getElementById("filename").textContent = name;
+    document.getElementById("format").textContent = extension;
+    document.getElementById("size").textContent =
+        (fileSize / 1024 / 1024).toFixed(2) + " MB";
+    document.getElementById("vertices").textContent =
+        vertexCount.toLocaleString();
+    document.getElementById("meshes").textContent = meshCount;
+}
+
+function frameModel(model) {
+    const box = new THREE.Box3().setFromObject(model);
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+
+    const maxDimension = Math.max(size.x, size.y, size.z);
+
+    if (!Number.isFinite(maxDimension) || maxDimension <= 0) {
+        throw new Error("The model has no visible geometry.");
+    }
+
+    model.position.sub(center);
+
+    const distance = maxDimension * 2.5;
+
+    camera.position.set(distance, distance * 0.7, distance);
+    camera.near = Math.max(maxDimension / 1000, 0.001);
+    camera.far = Math.max(maxDimension * 100, 1000);
+    camera.updateProjectionMatrix();
+
+    controls.target.set(0, 0, 0);
+    controls.update();
+}
+
+function loadModel(file) {
+    if (!file) return;
+
+    const extension = file.name.split(".").pop().toLowerCase();
+
+    if (!["glb", "gltf"].includes(extension)) {
+        setStatus("Please select a GLB or GLTF file.", true);
+        return;
+    }
+
+    clearModel();
+
+    if (currentObjectURL) {
+        URL.revokeObjectURL(currentObjectURL);
+    }
+
+    currentObjectURL = URL.createObjectURL(file);
+
+    setStatus("Loading model...");
+
+    loader.load(
+        currentObjectURL,
+        gltf => {
+            currentModel = gltf.scene;
+            scene.add(currentModel);
+
+            try {
+                frameModel(currentModel);
+
+                updateInformation(
+                    file.name,
+                    extension.toUpperCase(),
+                    file.size,
+                    currentModel
+                );
+
+                setStatus("Model loaded successfully.");
+            } catch (error) {
+                clearModel();
+                setStatus(error.message, true);
+            }
+        },
+        undefined,
+        error => {
+            console.error(error);
+            clearModel();
+            setStatus(
+                "Could not load model. Check the GLB/GLTF file and its dependencies.",
+                true
+            );
+        }
+    );
+}
+
+function showTestCube() {
+    clearModel();
+
+    const geometry = new THREE.BoxGeometry(1, 1, 1);
+    const material = new THREE.MeshStandardMaterial({
+        color: "#9472e8",
+        metalness: 0.35,
+        roughness: 0.4
+    });
+
+    currentModel = new THREE.Mesh(geometry, material);
+    currentModel.position.y = 0.5;
+    scene.add(currentModel);
+
+    frameModel(currentModel);
+
+    document.getElementById("filename").textContent = "Test Cube";
+    document.getElementById("format").textContent = "Generated";
+    document.getElementById("size").textContent = "—";
+    document.getElementById("vertices").textContent = "24";
+    document.getElementById("meshes").textContent = "1";
+
+    setStatus("Test cube displayed successfully.");
+}
+
+document.getElementById("loadButton").addEventListener("click", () => {
+    document.getElementById("modelInput").click();
+});
+
+document.getElementById("modelInput").addEventListener("change", event => {
+    loadModel(event.target.files[0]);
+});
+
+document.getElementById("resetButton").addEventListener("click", () => {
+    if (currentModel) {
+        frameModel(currentModel);
+        setStatus("View reset.");
+    } else {
+        camera.position.set(4, 3, 5);
+        controls.target.set(0, 0.5, 0);
+        controls.update();
+        setStatus("View reset.");
+    }
+});
+
+document.getElementById("cubeButton").addEventListener("click", showTestCube);
+
+function resizeViewer() {
+    const width = viewer.clientWidth;
+    const height = viewer.clientHeight;
+
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+
+    renderer.setSize(width, height);
+}
+
+new ResizeObserver(resizeViewer).observe(viewer);
+
+function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+    renderer.render(scene, camera);
+}
+
+animate();
+
+showTestCube();
+</script>
+
+</body>
+</html>
