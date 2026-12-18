@@ -7,9 +7,7 @@
 <title>Genesis Studio</title>
 
 <style>
-* {
-    box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
     margin: 0;
@@ -18,13 +16,11 @@ body {
     font-family: Arial, sans-serif;
 }
 
-.layout {
-    display: flex;
-    min-height: 100vh;
-}
+.layout { display: flex; min-height: 100vh; }
 
 .sidebar {
     width: 235px;
+    flex-shrink: 0;
     background: #151b29;
     padding: 28px 18px;
     border-right: 1px solid #293248;
@@ -42,9 +38,12 @@ body {
     margin-bottom: 8px;
     border-radius: 8px;
     color: #aeb8cb;
+    cursor: pointer;
 }
 
-.active {
+.nav:hover { background: #252d40; }
+
+.nav.active {
     background: #30264d;
     color: white;
 }
@@ -53,23 +52,19 @@ body {
     flex: 1;
     padding: 35px;
     max-width: 1500px;
+    min-width: 0;
 }
 
 .header {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 15px;
     margin-bottom: 30px;
 }
 
-h1 {
-    font-size: 28px;
-    margin: 0;
-}
-
-h2 {
-    font-size: 19px;
-}
+h1 { font-size: 28px; margin: 0; }
+h2 { font-size: 19px; }
 
 .muted {
     color: #929db3;
@@ -77,10 +72,7 @@ h2 {
     line-height: 1.6;
 }
 
-.status {
-    color: #4ade80;
-    font-size: 13px;
-}
+.status { color: #4ade80; font-size: 13px; }
 
 .card {
     background: #171e2c;
@@ -105,13 +97,9 @@ h2 {
     cursor: pointer;
 }
 
-.dropzone:hover {
-    border-color: #a78bfa;
-}
+.dropzone:hover { border-color: #a78bfa; }
 
-.upload-icon {
-    font-size: 42px;
-}
+.upload-icon { font-size: 42px; }
 
 button {
     border: none;
@@ -123,16 +111,10 @@ button {
     font-weight: bold;
 }
 
-button:hover {
-    background: #9873ec;
-}
+button:hover { background: #9873ec; }
+button:disabled { opacity: .5; cursor: not-allowed; }
 
-button:disabled {
-    opacity: .5;
-    cursor: not-allowed;
-}
-
-input, select {
+input, select, textarea {
     width: 100%;
     padding: 12px;
     margin: 10px 0 20px;
@@ -142,10 +124,12 @@ input, select {
     color: white;
 }
 
-.preview {
-    text-align: center;
-    margin: 20px 0;
+textarea {
+    min-height: 90px;
+    resize: vertical;
 }
+
+.preview { text-align: center; margin: 20px 0; }
 
 .preview img {
     display: none;
@@ -162,28 +146,71 @@ input, select {
     overflow-wrap: anywhere;
 }
 
-.success {
-    background: #143c2c;
-    color: #86efac;
+.success { background: #143c2c; color: #86efac; }
+.error { background: #491e2b; color: #fca5a5; }
+
+.view { display: none; }
+.view.active { display: block; }
+
+.section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 20px;
 }
 
-.error {
-    background: #491e2b;
-    color: #fca5a5;
+.project-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 18px;
 }
+
+.project-card {
+    background: #171e2c;
+    border: 1px solid #293248;
+    border-radius: 12px;
+    padding: 20px;
+    min-width: 0;
+}
+
+.project-icon {
+    font-size: 32px;
+    margin-bottom: 15px;
+}
+
+.project-card h3 { overflow-wrap: anywhere; }
+
+.project-card button { margin: 5px 5px 0 0; }
+
+.secondary { background: #303a50; }
+.secondary:hover { background: #46536d; }
+
+.danger { background: #9b354b; }
+.danger:hover { background: #c0445d; }
+
+.empty {
+    background: #171e2c;
+    border: 1px dashed #46516b;
+    border-radius: 12px;
+    padding: 35px;
+    text-align: center;
+    color: #929db3;
+}
+
+.details-row {
+    padding: 12px 0;
+    border-bottom: 1px solid #293248;
+    overflow-wrap: anywhere;
+}
+
+.hidden { display: none !important; }
 
 @media(max-width: 800px) {
-    .sidebar {
-        display: none;
-    }
-
-    .main {
-        padding: 18px;
-    }
-
-    .workspace {
-        grid-template-columns: 1fr;
-    }
+    .sidebar { display: none; }
+    .main { padding: 18px; }
+    .workspace { grid-template-columns: 1fr; }
+    .header { align-items: flex-start; flex-direction: column; }
 }
 </style>
 </head>
@@ -195,46 +222,55 @@ input, select {
 <aside class="sidebar">
     <div class="logo">✦ GENESIS STUDIO</div>
 
-    <div class="nav active">Dashboard</div>
-    <div class="nav">My Projects</div>
-    <div class="nav">My Assets</div>
-    <div class="nav">Image to 3D</div>
-    <div class="nav">Video to 3D</div>
-    <div class="nav">Settings</div>
+    <div class="nav active" data-view="dashboard">Dashboard</div>
+    <div class="nav" data-view="projects">My Projects</div>
+    <div class="nav" data-view="assets">My Assets</div>
+    <div class="nav" data-view="image3d">Image to 3D</div>
+    <div class="nav" data-view="video3d">Video to 3D</div>
+    <div class="nav" data-view="settings">Settings</div>
 
     <p class="muted" style="margin-top:50px">
-        Version 0.0.2
+        Version 0.0.4
     </p>
 </aside>
 
 <main class="main">
 
-    <header class="header">
-        <div>
-            <h1>Asset Workspace</h1>
-            <p class="muted">
-                Your creative workspace for 3D asset generation.
-            </p>
-        </div>
+<header class="header">
+    <div>
+        <h1 id="pageTitle">Asset Workspace</h1>
+        <p class="muted" id="pageDescription">
+            Your creative workspace for 3D asset generation.
+        </p>
+    </div>
+    <div class="status">● Backend running</div>
+</header>
 
-        <div class="status">● Backend running</div>
-    </header>
+
+<!-- DASHBOARD -->
+
+<section class="view active" id="dashboard">
 
     <section class="card">
         <h2>Welcome to Genesis Studio</h2>
         <p class="muted">
             Transform images and videos into editable 3D assets.
-            Start by importing an image.
+            Start by importing an image or creating a project.
         </p>
+        <button onclick="showView('projects')">
+            View My Projects
+        </button>
+        <button class="secondary"
+            onclick="window.open('/static/viewer.html','_blank')">
+            Open 3D Viewer
+        </button>
     </section>
 
     <div class="workspace">
 
         <section class="card">
             <h2>Import an image</h2>
-            <p class="muted">
-                Select an image to begin your project.
-            </p>
+            <p class="muted">Select an image to begin.</p>
 
             <div class="dropzone" id="dropzone">
                 <div class="upload-icon">⬆</div>
@@ -245,12 +281,8 @@ input, select {
                     Select image
                 </button>
 
-                <input
-                    id="imageInput"
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    hidden
-                >
+                <input id="imageInput" type="file"
+                    accept="image/png,image/jpeg,image/webp" hidden>
             </div>
 
             <div class="preview">
@@ -279,27 +311,410 @@ input, select {
             </select>
 
             <label for="projectName">Project name</label>
-            <input id="projectName"
-                type="text"
+            <input id="projectName" type="text"
                 placeholder="My first project">
 
-            <h2>Processing</h2>
-
             <p class="muted">
-                Image upload is available.
-                AI reconstruction and 3D preview are planned
-                for future versions.
+                Create a project in My Projects to save and organise
+                your future assets.
             </p>
-
-            <p class="muted">Current version: 0.0.2</p>
         </section>
 
     </div>
+</section>
+
+
+<!-- PROJECT LIBRARY -->
+
+<section class="view" id="projects">
+
+    <div class="section-heading">
+        <div>
+            <h2>My Projects</h2>
+            <p class="muted">Your saved Genesis Studio projects.</p>
+        </div>
+        <button onclick="showCreateForm()">+ New Project</button>
+    </div>
+
+    <section class="card hidden" id="createForm">
+        <h2>Create a new project</h2>
+
+        <form id="projectForm">
+
+            <label for="newProjectName">Project name</label>
+            <input id="newProjectName" maxlength="100"
+                placeholder="Example: My First 3D Character"
+                required>
+
+            <label for="newProjectDescription">Description</label>
+            <textarea id="newProjectDescription"
+                maxlength="1000"
+                placeholder="Describe your project..."></textarea>
+
+            <label for="newProjectCategory">Category</label>
+            <select id="newProjectCategory">
+                <option>Object</option>
+                <option>Character</option>
+                <option>Mech</option>
+                <option>Building</option>
+                <option>Environment</option>
+                <option>Weapon</option>
+            </select>
+
+            <button type="submit" id="createButton">
+                Create Project
+            </button>
+
+            <button type="button" class="secondary"
+                onclick="hideCreateForm()">
+                Cancel
+            </button>
+
+        </form>
+
+        <div id="projectMessage" class="message"></div>
+    </section>
+
+    <div id="projectList" class="project-grid"></div>
+
+</section>
+
+
+<!-- PROJECT DETAILS -->
+
+<section class="view" id="projectDetails">
+
+    <section class="card">
+        <button class="secondary"
+            onclick="showView('projects')">
+            ← Back to Projects
+        </button>
+
+        <h2 id="detailName">Project name</h2>
+        <p class="muted" id="detailDescription"></p>
+
+        <div class="details-row">
+            <strong>Category:</strong>
+            <span id="detailCategory"></span>
+        </div>
+
+        <div class="details-row">
+            <strong>Project ID:</strong>
+            <span id="detailId"></span>
+        </div>
+
+        <div class="details-row">
+            <strong>Created:</strong>
+            <span id="detailCreated"></span>
+        </div>
+
+        <div style="margin-top:25px">
+            <button onclick="window.open('/static/viewer.html','_blank')">
+                Open 3D Viewer
+            </button>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Project Assets</h2>
+        <p class="muted">
+            Asset organisation will be connected in a future update.
+            Your uploaded images and 3D models are not yet automatically
+            assigned to this project.
+        </p>
+    </section>
+
+</section>
+
+
+<!-- PLACEHOLDER SECTIONS -->
+
+<section class="view" id="assets">
+    <section class="card">
+        <h2>My Assets</h2>
+        <p class="muted">
+            Your central asset library will be implemented in a future
+            version.
+        </p>
+    </section>
+</section>
+
+<section class="view" id="image3d">
+    <section class="card">
+        <h2>Image to 3D</h2>
+        <p class="muted">
+            AI image reconstruction is planned for Genesis Studio 0.1.0.
+        </p>
+    </section>
+</section>
+
+<section class="view" id="video3d">
+    <section class="card">
+        <h2>Video to 3D</h2>
+        <p class="muted">
+            Video reconstruction is planned for a future version.
+        </p>
+    </section>
+</section>
+
+<section class="view" id="settings">
+    <section class="card">
+        <h2>Settings</h2>
+        <p class="muted">
+            Application settings will be added in a future version.
+        </p>
+    </section>
+</section>
 
 </main>
 </div>
 
+
 <script>
+// ---------------------------------
+// NAVIGATION
+// ---------------------------------
+
+const pageInformation = {
+    dashboard: ["Asset Workspace", "Your creative workspace for 3D asset generation."],
+    projects: ["My Projects", "Manage your saved projects."],
+    projectDetails: ["Project Details", "View your project information."],
+    assets: ["My Assets", "Your 3D asset library."],
+    image3d: ["Image to 3D", "Convert images into 3D assets."],
+    video3d: ["Video to 3D", "Create assets from video."],
+    settings: ["Settings", "Configure Genesis Studio."]
+};
+
+function showView(viewId) {
+    document.querySelectorAll(".view").forEach(view => {
+        view.classList.remove("active");
+    });
+
+    const target = document.getElementById(viewId);
+
+    if (target) target.classList.add("active");
+
+    document.querySelectorAll(".nav").forEach(nav => {
+        nav.classList.toggle("active", nav.dataset.view === viewId);
+    });
+
+    const info = pageInformation[viewId];
+
+    if (info) {
+        document.getElementById("pageTitle").textContent = info[0];
+        document.getElementById("pageDescription").textContent = info[1];
+    }
+
+    if (viewId === "projects") loadProjects();
+}
+
+document.querySelectorAll(".nav").forEach(nav => {
+    nav.addEventListener("click", () => showView(nav.dataset.view));
+});
+
+
+// ---------------------------------
+// PROJECT MANAGEMENT
+// ---------------------------------
+
+const projectList = document.getElementById("projectList");
+const projectForm = document.getElementById("projectForm");
+const createForm = document.getElementById("createForm");
+
+function showCreateForm() {
+    createForm.classList.remove("hidden");
+    document.getElementById("newProjectName").focus();
+}
+
+function hideCreateForm() {
+    createForm.classList.add("hidden");
+    projectForm.reset();
+    showProjectMessage("", true);
+}
+
+function showProjectMessage(text, success) {
+    const element = document.getElementById("projectMessage");
+    element.textContent = text;
+    element.className = "message " + (success ? "success" : "error");
+    element.style.display = text ? "block" : "none";
+}
+
+function createProjectCard(project) {
+    const card = document.createElement("article");
+    card.className = "project-card";
+
+    const icon = document.createElement("div");
+    icon.className = "project-icon";
+    icon.textContent = "📁";
+
+    const name = document.createElement("h3");
+    name.textContent = project.name;
+
+    const category = document.createElement("p");
+    category.className = "muted";
+    category.textContent = project.category;
+
+    const date = document.createElement("p");
+    date.className = "muted";
+    date.textContent = "Created: " +
+        new Date(project.created_at).toLocaleDateString();
+
+    const openButton = document.createElement("button");
+    openButton.textContent = "Open";
+    openButton.addEventListener("click", () => openProject(project.id));
+
+    const deleteButton = document.createElement("button");
+    deleteButton.className = "danger";
+    deleteButton.textContent = "Delete";
+    deleteButton.addEventListener("click", () => removeProject(project.id));
+
+    card.append(icon, name, category, date, openButton, deleteButton);
+
+    return card;
+}
+
+async function loadProjects() {
+    projectList.replaceChildren();
+
+    const loading = document.createElement("p");
+    loading.className = "muted";
+    loading.textContent = "Loading projects...";
+    projectList.appendChild(loading);
+
+    try {
+        const response = await fetch("/api/projects");
+
+        if (!response.ok) throw new Error("Could not load projects.");
+
+        const result = await response.json();
+
+        projectList.replaceChildren();
+
+        if (!result.projects || result.projects.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent =
+                "You have no projects yet. Create your first project!";
+            projectList.appendChild(empty);
+            return;
+        }
+
+        result.projects.forEach(project => {
+            projectList.appendChild(createProjectCard(project));
+        });
+
+    } catch (error) {
+        projectList.replaceChildren();
+
+        const errorMessage = document.createElement("p");
+        errorMessage.className = "message error";
+        errorMessage.textContent = error.message;
+        projectList.appendChild(errorMessage);
+    }
+}
+
+
+projectForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const button = document.getElementById("createButton");
+    button.disabled = true;
+    button.textContent = "Creating...";
+
+    const project = {
+        name: document.getElementById("newProjectName").value.trim(),
+        description: document.getElementById("newProjectDescription").value.trim(),
+        category: document.getElementById("newProjectCategory").value
+    };
+
+    try {
+        const response = await fetch("/api/projects", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(project)
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.detail || "Project creation failed.");
+        }
+
+        projectForm.reset();
+        hideCreateForm();
+        await loadProjects();
+
+    } catch (error) {
+        showProjectMessage(error.message, false);
+
+    } finally {
+        button.disabled = false;
+        button.textContent = "Create Project";
+    }
+});
+
+
+async function openProject(projectId) {
+    try {
+        const response = await fetch(
+            "/api/projects/" + encodeURIComponent(projectId)
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.detail || "Could not open project.");
+        }
+
+        const project = result.project;
+
+        document.getElementById("detailName").textContent = project.name;
+        document.getElementById("detailDescription").textContent =
+            project.description || "No description provided.";
+
+        document.getElementById("detailCategory").textContent =
+            project.category;
+
+        document.getElementById("detailId").textContent = project.id;
+
+        document.getElementById("detailCreated").textContent =
+            new Date(project.created_at).toLocaleString();
+
+        showView("projectDetails");
+
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+
+async function removeProject(projectId) {
+    if (!confirm("Delete this project? This cannot be undone.")) return;
+
+    try {
+        const response = await fetch(
+            "/api/projects/" + encodeURIComponent(projectId),
+            { method: "DELETE" }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.detail || "Project deletion failed.");
+        }
+
+        await loadProjects();
+
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+
+// ---------------------------------
+// IMAGE UPLOAD
+// ---------------------------------
+
 const imageInput = document.getElementById("imageInput");
 const dropzone = document.getElementById("dropzone");
 const preview = document.getElementById("imagePreview");
@@ -311,24 +726,19 @@ const message = document.getElementById("message");
 let selectedFile = null;
 let previewUrl = null;
 
-selectButton.addEventListener("click", () => {
+selectButton.addEventListener("click", event => {
+    event.stopPropagation();
     imageInput.click();
 });
 
-dropzone.addEventListener("click", (event) => {
-    if (!event.target.closest("button")) {
-        imageInput.click();
-    }
+dropzone.addEventListener("click", event => {
+    if (!event.target.closest("button")) imageInput.click();
 });
 
 function selectFile(file) {
     if (!file) return;
 
-    const allowed = [
-        "image/png",
-        "image/jpeg",
-        "image/webp"
-    ];
+    const allowed = ["image/png", "image/jpeg", "image/webp"];
 
     if (!allowed.includes(file.type)) {
         showMessage("Select a PNG, JPG or WEBP image.", false);
@@ -337,9 +747,7 @@ function selectFile(file) {
 
     selectedFile = file;
 
-    if (previewUrl) {
-        URL.revokeObjectURL(previewUrl);
-    }
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
 
     previewUrl = URL.createObjectURL(file);
     preview.src = previewUrl;
@@ -354,11 +762,11 @@ imageInput.addEventListener("change", () => {
     selectFile(imageInput.files[0]);
 });
 
-dropzone.addEventListener("dragover", (event) => {
+dropzone.addEventListener("dragover", event => {
     event.preventDefault();
 });
 
-dropzone.addEventListener("drop", (event) => {
+dropzone.addEventListener("drop", event => {
     event.preventDefault();
     selectFile(event.dataTransfer.files[0]);
 });
@@ -403,6 +811,13 @@ uploadButton.addEventListener("click", async () => {
         uploadButton.textContent = "Upload to Genesis Studio";
     }
 });
+
+
+// ---------------------------------
+// INITIALISE
+// ---------------------------------
+
+loadProjects();
 </script>
 
 </body>
