@@ -1,0 +1,409 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Genesis Studio</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #0d111b;
+    color: #edf0fa;
+    font-family: Arial, sans-serif;
+}
+
+.layout {
+    display: flex;
+    min-height: 100vh;
+}
+
+.sidebar {
+    width: 235px;
+    background: #151b29;
+    padding: 28px 18px;
+    border-right: 1px solid #293248;
+}
+
+.logo {
+    color: #a78bfa;
+    font-size: 21px;
+    font-weight: bold;
+    margin-bottom: 40px;
+}
+
+.nav {
+    padding: 14px;
+    margin-bottom: 8px;
+    border-radius: 8px;
+    color: #aeb8cb;
+}
+
+.active {
+    background: #30264d;
+    color: white;
+}
+
+.main {
+    flex: 1;
+    padding: 35px;
+    max-width: 1500px;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+}
+
+h1 {
+    font-size: 28px;
+    margin: 0;
+}
+
+h2 {
+    font-size: 19px;
+}
+
+.muted {
+    color: #929db3;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.status {
+    color: #4ade80;
+    font-size: 13px;
+}
+
+.card {
+    background: #171e2c;
+    border: 1px solid #293248;
+    border-radius: 13px;
+    padding: 24px;
+    margin-bottom: 22px;
+}
+
+.workspace {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 22px;
+}
+
+.dropzone {
+    border: 2px dashed #62548e;
+    background: #111725;
+    border-radius: 12px;
+    padding: 45px 15px;
+    text-align: center;
+    cursor: pointer;
+}
+
+.dropzone:hover {
+    border-color: #a78bfa;
+}
+
+.upload-icon {
+    font-size: 42px;
+}
+
+button {
+    border: none;
+    border-radius: 8px;
+    background: #805ad5;
+    color: white;
+    padding: 12px 20px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+button:hover {
+    background: #9873ec;
+}
+
+button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+input, select {
+    width: 100%;
+    padding: 12px;
+    margin: 10px 0 20px;
+    background: #101624;
+    border: 1px solid #34405a;
+    border-radius: 7px;
+    color: white;
+}
+
+.preview {
+    text-align: center;
+    margin: 20px 0;
+}
+
+.preview img {
+    display: none;
+    max-width: 100%;
+    max-height: 280px;
+    border-radius: 10px;
+}
+
+.message {
+    display: none;
+    padding: 13px;
+    margin: 15px 0;
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+
+.success {
+    background: #143c2c;
+    color: #86efac;
+}
+
+.error {
+    background: #491e2b;
+    color: #fca5a5;
+}
+
+@media(max-width: 800px) {
+    .sidebar {
+        display: none;
+    }
+
+    .main {
+        padding: 18px;
+    }
+
+    .workspace {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="layout">
+
+<aside class="sidebar">
+    <div class="logo">✦ GENESIS STUDIO</div>
+
+    <div class="nav active">Dashboard</div>
+    <div class="nav">My Projects</div>
+    <div class="nav">My Assets</div>
+    <div class="nav">Image to 3D</div>
+    <div class="nav">Video to 3D</div>
+    <div class="nav">Settings</div>
+
+    <p class="muted" style="margin-top:50px">
+        Version 0.0.2
+    </p>
+</aside>
+
+<main class="main">
+
+    <header class="header">
+        <div>
+            <h1>Asset Workspace</h1>
+            <p class="muted">
+                Your creative workspace for 3D asset generation.
+            </p>
+        </div>
+
+        <div class="status">● Backend running</div>
+    </header>
+
+    <section class="card">
+        <h2>Welcome to Genesis Studio</h2>
+        <p class="muted">
+            Transform images and videos into editable 3D assets.
+            Start by importing an image.
+        </p>
+    </section>
+
+    <div class="workspace">
+
+        <section class="card">
+            <h2>Import an image</h2>
+            <p class="muted">
+                Select an image to begin your project.
+            </p>
+
+            <div class="dropzone" id="dropzone">
+                <div class="upload-icon">⬆</div>
+                <h3>Drop your image here</h3>
+                <p class="muted">or browse your computer</p>
+
+                <button type="button" id="selectButton">
+                    Select image
+                </button>
+
+                <input
+                    id="imageInput"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    hidden
+                >
+            </div>
+
+            <div class="preview">
+                <img id="imagePreview" alt="Image preview">
+                <p id="fileName" class="muted"></p>
+            </div>
+
+            <div id="message" class="message"></div>
+
+            <button id="uploadButton" disabled>
+                Upload to Genesis Studio
+            </button>
+        </section>
+
+        <section class="card">
+            <h2>Asset settings</h2>
+
+            <label for="category">Asset category</label>
+            <select id="category">
+                <option>Object</option>
+                <option>Character</option>
+                <option>Mech</option>
+                <option>Building</option>
+                <option>Environment</option>
+                <option>Weapon</option>
+            </select>
+
+            <label for="projectName">Project name</label>
+            <input id="projectName"
+                type="text"
+                placeholder="My first project">
+
+            <h2>Processing</h2>
+
+            <p class="muted">
+                Image upload is available.
+                AI reconstruction and 3D preview are planned
+                for future versions.
+            </p>
+
+            <p class="muted">Current version: 0.0.2</p>
+        </section>
+
+    </div>
+
+</main>
+</div>
+
+<script>
+const imageInput = document.getElementById("imageInput");
+const dropzone = document.getElementById("dropzone");
+const preview = document.getElementById("imagePreview");
+const fileName = document.getElementById("fileName");
+const uploadButton = document.getElementById("uploadButton");
+const selectButton = document.getElementById("selectButton");
+const message = document.getElementById("message");
+
+let selectedFile = null;
+let previewUrl = null;
+
+selectButton.addEventListener("click", () => {
+    imageInput.click();
+});
+
+dropzone.addEventListener("click", (event) => {
+    if (!event.target.closest("button")) {
+        imageInput.click();
+    }
+});
+
+function selectFile(file) {
+    if (!file) return;
+
+    const allowed = [
+        "image/png",
+        "image/jpeg",
+        "image/webp"
+    ];
+
+    if (!allowed.includes(file.type)) {
+        showMessage("Select a PNG, JPG or WEBP image.", false);
+        return;
+    }
+
+    selectedFile = file;
+
+    if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+    }
+
+    previewUrl = URL.createObjectURL(file);
+    preview.src = previewUrl;
+    preview.style.display = "inline-block";
+
+    fileName.textContent = file.name;
+    uploadButton.disabled = false;
+    message.style.display = "none";
+}
+
+imageInput.addEventListener("change", () => {
+    selectFile(imageInput.files[0]);
+});
+
+dropzone.addEventListener("dragover", (event) => {
+    event.preventDefault();
+});
+
+dropzone.addEventListener("drop", (event) => {
+    event.preventDefault();
+    selectFile(event.dataTransfer.files[0]);
+});
+
+function showMessage(text, success) {
+    message.textContent = text;
+    message.className = "message " + (success ? "success" : "error");
+    message.style.display = "block";
+}
+
+uploadButton.addEventListener("click", async () => {
+    if (!selectedFile) return;
+
+    uploadButton.disabled = true;
+    uploadButton.textContent = "Uploading...";
+
+    const formData = new FormData();
+    formData.append("file", selectedFile);
+
+    try {
+        const response = await fetch("/upload-image", {
+            method: "POST",
+            body: formData
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.detail || "Upload failed");
+        }
+
+        showMessage(
+            "Image uploaded successfully! File ID: " + result.file_id,
+            true
+        );
+
+    } catch (error) {
+        showMessage(error.message, false);
+
+    } finally {
+        uploadButton.disabled = false;
+        uploadButton.textContent = "Upload to Genesis Studio";
+    }
+});
+</script>
+
+</body>
+</html>
