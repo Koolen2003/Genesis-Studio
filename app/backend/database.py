@@ -89,3 +89,60 @@ def delete_project(project_id):
         """, (project_id,))
 
         return cursor.rowcount > 0
+
+
+def create_asset(asset):
+    with get_connection() as connection:
+        connection.execute("""
+            INSERT INTO assets (
+                id, project_id, name, file_path,
+                file_format, asset_type, created_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (
+            asset["id"],
+            asset["project_id"],
+            asset["name"],
+            asset["file_path"],
+            asset["file_format"],
+            asset["asset_type"],
+            asset["created_at"]
+        ))
+
+
+def get_project_assets(project_id):
+    with get_connection() as connection:
+        rows = connection.execute("""
+            SELECT * FROM assets
+            WHERE project_id = ?
+            ORDER BY created_at DESC
+        """, (project_id,)).fetchall()
+
+        return [dict(row) for row in rows]
+
+
+def get_asset(asset_id):
+    with get_connection() as connection:
+        row = connection.execute("""
+            SELECT * FROM assets WHERE id = ?
+        """, (asset_id,)).fetchone()
+
+        return dict(row) if row else None
+
+
+def delete_asset(asset_id):
+    with get_connection() as connection:
+        row = connection.execute("""
+            SELECT * FROM assets WHERE id = ?
+        """, (asset_id,)).fetchone()
+
+        if not row:
+            return None
+
+        asset = dict(row)
+
+        connection.execute("""
+            DELETE FROM assets WHERE id = ?
+        """, (asset_id,))
+
+        return asset
