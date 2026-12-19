@@ -386,6 +386,47 @@ function loadModel(file) {
     );
 }
 
+
+async function loadAssetById(assetId) {
+    if (!assetId) return;
+
+    clearModel();
+
+    setStatus("Retrieving asset from Genesis Studio...");
+
+    try {
+        const response = await fetch(
+            `/api/assets/${encodeURIComponent(assetId)}/download`
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                `Asset download failed. HTTP ${response.status}`
+            );
+        }
+
+        const blob = await response.blob();
+
+        const disposition = response.headers.get("Content-Disposition");
+        const filenameMatch = disposition?.match(
+            /filename="?([^";]+)"?/i
+        );
+
+        const filename = filenameMatch?.[1] || `asset-${assetId}.glb`;
+
+        const file = new File([blob], filename, {
+            type: blob.type || "model/gltf-binary"
+        });
+
+        loadModel(file);
+
+    } catch (error) {
+        console.error(error);
+        setStatus(error.message || "Could not retrieve asset.", true);
+    }
+}
+
+
 function showTestCube() {
     clearModel();
 
@@ -453,7 +494,14 @@ function animate() {
 
 animate();
 
-showTestCube();
+const urlParams = new URLSearchParams(window.location.search);
+const assetId = urlParams.get("assetId");
+
+if (assetId) {
+    loadAssetById(assetId);
+} else {
+    showTestCube();
+}
 </script>
 
 </body>

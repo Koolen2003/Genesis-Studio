@@ -1031,12 +1031,14 @@ function createAssetCard(asset, projectName = "") {
         viewerButton.className = "secondary";
         viewerButton.textContent = "Open 3D Viewer";
 
-        viewerButton.addEventListener("click", () => {
-            window.open(
-                "/static/viewer.html",
-                "_blank"
-            );
+         viewerButton.addEventListener("click", () => {
+             const viewerUrl =
+                  "/static/viewer.html?assetId=" +
+                encodeURIComponent(asset.id);
+
+            window.open(viewerUrl, "_blank");
         });
+
 
         card.appendChild(viewerButton);
     }
