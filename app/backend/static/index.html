@@ -522,16 +522,27 @@ textarea {
 </section>
 
 
-<!-- PLACEHOLDER SECTIONS -->
+<!-- ASSET SECTIONS -->
 
 <section class="view" id="assets">
-    <section class="card">
-        <h2>My Assets</h2>
-        <p class="muted">
-            Your central asset library will be implemented in a future
-            version.
-        </p>
-    </section>
+
+    <div class="section-heading">
+        <div>
+            <h2>My Assets</h2>
+            <p class="muted">
+                Browse all images and 3D models saved in your projects.
+            </p>
+        </div>
+
+        <button onclick="loadAllAssets()">Refresh</button>
+    </div>
+
+    <div id="assetSummary" class="muted"></div>
+
+    <div id="allAssetList" class="asset-grid">
+        <p class="muted">Loading assets...</p>
+    </div>
+
 </section>
 
 <section class="view" id="image3d">
@@ -601,6 +612,7 @@ function showView(viewId) {
     }
 
     if (viewId === "projects") loadProjects();
+    if (viewId === "assets") loadAllAssets();
 }
 
 document.querySelectorAll(".nav").forEach(nav => {
@@ -615,6 +627,7 @@ document.querySelectorAll(".nav").forEach(nav => {
 const projectList = document.getElementById("projectList");
 const projectForm = document.getElementById("projectForm");
 const createForm = document.getElementById("createForm");
+let currentProjectId = null;
 
 function showCreateForm() {
     createForm.classList.remove("hidden");
@@ -774,6 +787,9 @@ async function openProject(projectId) {
 
         document.getElementById("detailCreated").textContent =
             new Date(project.created_at).toLocaleString();
+        
+        currentProjectId = project.id;
+        await loadProjectAssets();
 
         showView("projectDetails");
 
@@ -906,7 +922,426 @@ uploadButton.addEventListener("click", async () => {
         uploadButton.textContent = "Upload to Genesis Studio";
     }
 });
+// ---------------------------------
+// GENESIS STUDIO 0.0.6
+// ASSET MANAGEMENT
+// ---------------------------------
 
+function assetDownloadUrl(assetId) {
+    return "/api/assets/" +
+        encodeURIComponent(assetId) +
+        "/download";
+}
+
+
+// ---------------------------------
+// ASSET MESSAGE
+// ---------------------------------
+
+function showAssetMessage(elementId, text, success) {
+    const element = document.getElementById(elementId);
+
+    element.textContent = text;
+    element.className =
+        "message " + (success ? "success" : "error");
+
+    element.style.display = text ? "block" : "none";
+}
+
+
+// ---------------------------------
+// CREATE ASSET CARD
+// ---------------------------------
+
+function createAssetCard(asset, projectName = "") {
+    const card = document.createElement("article");
+    card.className = "asset-card";
+
+    const filename = asset.name || "Unnamed asset";
+    const extension = (
+        asset.file_format || filename.split(".").pop() || ""
+    ).toLowerCase();
+
+    const isImage = ["jpg", "jpeg", "png", "webp"]
+        .includes(extension);
+
+    const isModel = extension === "glb";
+
+    if (isImage) {
+        const image = document.createElement("img");
+
+        image.className = "asset-thumbnail";
+        image.src = assetDownloadUrl(asset.id);
+        image.alt = filename;
+
+        image.onerror = () => {
+            image.replaceWith(createAssetPlaceholder("🖼️"));
+        };
+
+        card.appendChild(image);
+
+    } else {
+        card.appendChild(
+            createAssetPlaceholder(isModel ? "🧊" : "📦")
+        );
+    }
+
+    const name = document.createElement("h3");
+    name.textContent = filename;
+
+    const type = document.createElement("p");
+    type.className = "asset-meta";
+    type.textContent = isModel
+        ? "3D Model · GLB"
+        : isImage
+            ? "Image · " + extension.toUpperCase()
+            : "Asset · " + extension.toUpperCase();
+
+    card.append(name, type);
+
+    if (projectName) {
+        const project = document.createElement("p");
+        project.className = "asset-meta";
+        project.textContent = "Project: " + projectName;
+        card.appendChild(project);
+    }
+
+    if (asset.created_at) {
+        const date = document.createElement("p");
+        date.className = "asset-meta";
+        date.textContent =
+            "Added: " +
+            new Date(asset.created_at).toLocaleDateString();
+
+        card.appendChild(date);
+    }
+
+    const download = document.createElement("a");
+    download.href = assetDownloadUrl(asset.id);
+    download.download = filename;
+    download.textContent = "Download";
+    download.style.display = "inline-block";
+    download.style.marginTop = "10px";
+
+    card.appendChild(download);
+
+    if (isModel) {
+        const viewerButton = document.createElement("button");
+
+        viewerButton.className = "secondary";
+        viewerButton.textContent = "Open 3D Viewer";
+
+        viewerButton.addEventListener("click", () => {
+            window.open(
+                "/static/viewer.html",
+                "_blank"
+            );
+        });
+
+        card.appendChild(viewerButton);
+    }
+
+    const deleteButton = document.createElement("button");
+
+    deleteButton.className = "danger";
+    deleteButton.textContent = "Delete";
+
+    deleteButton.addEventListener("click", () => {
+        removeAsset(asset.id);
+    });
+
+    card.appendChild(deleteButton);
+
+    return card;
+}
+
+
+function createAssetPlaceholder(symbol) {
+    const placeholder = document.createElement("div");
+
+    placeholder.className = "asset-placeholder";
+    placeholder.textContent = symbol;
+
+    return placeholder;
+}
+
+
+// ---------------------------------
+// LOAD PROJECT ASSETS
+// ---------------------------------
+
+async function loadProjectAssets() {
+    const container =
+        document.getElementById("projectAssetList");
+
+    container.replaceChildren();
+
+    const loading = document.createElement("p");
+    loading.className = "muted";
+    loading.textContent = "Loading project assets...";
+
+    container.appendChild(loading);
+
+    if (!currentProjectId) {
+        container.textContent = "No project selected.";
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            "/api/projects/" +
+            encodeURIComponent(currentProjectId) +
+            "/assets"
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.detail || "Could not load project assets."
+            );
+        }
+
+        container.replaceChildren();
+
+        const assets = result.assets || [];
+
+        if (assets.length === 0) {
+            const empty = document.createElement("div");
+
+            empty.className = "empty";
+            empty.textContent =
+                "This project has no assets yet. Upload an image or GLB model above.";
+
+            container.appendChild(empty);
+            return;
+        }
+
+        assets.forEach(asset => {
+            container.appendChild(createAssetCard(asset));
+        });
+
+    } catch (error) {
+        container.replaceChildren();
+
+        const errorElement = document.createElement("p");
+        errorElement.className = "message error";
+        errorElement.textContent = error.message;
+
+        container.appendChild(errorElement);
+    }
+}
+
+
+// ---------------------------------
+// UPLOAD PROJECT ASSET
+// ---------------------------------
+
+async function uploadProjectAsset() {
+    if (!currentProjectId) {
+        showAssetMessage(
+            "projectAssetMessage",
+            "No project selected.",
+            false
+        );
+        return;
+    }
+
+    const input =
+        document.getElementById("projectAssetInput");
+
+    const button =
+        document.getElementById("projectAssetUploadButton");
+
+    const file = input.files[0];
+
+    if (!file) {
+        showAssetMessage(
+            "projectAssetMessage",
+            "Please select a file first.",
+            false
+        );
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Uploading...";
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+        const response = await fetch(
+            "/api/projects/" +
+            encodeURIComponent(currentProjectId) +
+            "/assets",
+            {
+                method: "POST",
+                body: formData
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.detail || "Asset upload failed."
+            );
+        }
+
+        input.value = "";
+
+        showAssetMessage(
+            "projectAssetMessage",
+            "Asset uploaded successfully!",
+            true
+        );
+
+        await loadProjectAssets();
+
+    } catch (error) {
+        showAssetMessage(
+            "projectAssetMessage",
+            error.message,
+            false
+        );
+
+    } finally {
+        button.disabled = false;
+        button.textContent = "Upload to Project";
+    }
+}
+
+
+// ---------------------------------
+// LOAD ALL ASSETS
+// ---------------------------------
+
+async function loadAllAssets() {
+    const container =
+        document.getElementById("allAssetList");
+
+    const summary =
+        document.getElementById("assetSummary");
+
+    container.replaceChildren();
+    summary.textContent = "Loading assets...";
+
+    try {
+        const projectResponse =
+            await fetch("/api/projects");
+
+        const projectResult =
+            await projectResponse.json();
+
+        if (!projectResponse.ok) {
+            throw new Error(
+                projectResult.detail || "Could not load projects."
+            );
+        }
+
+        const projects = projectResult.projects || [];
+
+        const assetGroups = await Promise.all(
+            projects.map(async project => {
+                const response = await fetch(
+                    "/api/projects/" +
+                    encodeURIComponent(project.id) +
+                    "/assets"
+                );
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        "Could not load assets for " + project.name
+                    );
+                }
+
+                return {
+                    project: project,
+                    assets: result.assets || []
+                };
+            })
+        );
+
+        container.replaceChildren();
+
+        let totalAssets = 0;
+
+        assetGroups.forEach(group => {
+            group.assets.forEach(asset => {
+                totalAssets++;
+
+                container.appendChild(
+                    createAssetCard(asset, group.project.name)
+                );
+            });
+        });
+
+        summary.textContent =
+            totalAssets + " asset(s) across " +
+            projects.length + " project(s).";
+
+        if (totalAssets === 0) {
+            const empty = document.createElement("div");
+
+            empty.className = "empty";
+            empty.textContent =
+                "No assets found. Open a project and upload your first image or 3D model.";
+
+            container.appendChild(empty);
+        }
+
+    } catch (error) {
+        container.replaceChildren();
+
+        summary.textContent = "Could not load the asset library.";
+
+        const errorElement = document.createElement("p");
+        errorElement.className = "message error";
+        errorElement.textContent = error.message;
+
+        container.appendChild(errorElement);
+    }
+}
+
+
+// ---------------------------------
+// DELETE ASSET
+// ---------------------------------
+
+async function removeAsset(assetId) {
+    if (!confirm("Delete this asset permanently?")) {
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            "/api/assets/" + encodeURIComponent(assetId),
+            {
+                method: "DELETE"
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.detail || "Could not delete asset."
+            );
+        }
+
+        if (currentProjectId) {
+            await loadProjectAssets();
+        }
+
+        await loadAllAssets();
+
+    } catch (error) {
+        alert(error.message);
+    }
+}
 
 // ---------------------------------
 // INITIALISE
