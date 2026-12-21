@@ -18,6 +18,8 @@ def get_connection():
 
 def initialize_database():
     with get_connection() as connection:
+
+        # Projects
         connection.execute("""
             CREATE TABLE IF NOT EXISTS projects (
                 id TEXT PRIMARY KEY,
@@ -29,6 +31,7 @@ def initialize_database():
             )
         """)
 
+        # Assets
         connection.execute("""
             CREATE TABLE IF NOT EXISTS assets (
                 id TEXT PRIMARY KEY,
@@ -42,6 +45,52 @@ def initialize_database():
                     REFERENCES projects(id)
                     ON DELETE CASCADE
             )
+        """)
+
+        # AI Generation Jobs
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS generation_jobs (
+                id TEXT PRIMARY KEY,
+                project_id TEXT NOT NULL,
+                reference_image_path TEXT NOT NULL,
+                model_name TEXT NOT NULL DEFAULT 'TripoSR',
+                status TEXT NOT NULL DEFAULT 'queued'
+                    CHECK (
+                        status IN (
+                            'queued',
+                            'processing',
+                            'completed',
+                            'failed',
+                            'paused'
+                        )
+                    ),
+                parameters_json TEXT DEFAULT '{}',
+                result_asset_id TEXT,
+                error_message TEXT DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+
+                FOREIGN KEY (project_id)
+                    REFERENCES projects(id)
+                    ON DELETE CASCADE,
+
+                FOREIGN KEY (result_asset_id)
+                    REFERENCES assets(id)
+                    ON DELETE SET NULL
+            )
+        """)
+
+        # Faster job searches
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS
+            idx_generation_jobs_status
+            ON generation_jobs(status, created_at)
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS
+            idx_generation_jobs_project
+            ON generation_jobs(project_id, created_at)
         """)
 
 
@@ -146,3 +195,85 @@ def delete_asset(asset_id):
         """, (asset_id,))
 
         return asset
+
+
+# -----------------------------
+# AI GENERATION JOB MANAGEMENT
+# -----------------------------
+
+def create_generation_job(job):
+    with get_connection() as connection:
+        connection.execute("""
+            INSERT INTO generation_jobs (
+                id,
+                project_id,
+                reference_image_path,
+                model_name,
+                status,
+                parameters_json,
+                result_asset_id,
+                error_message,
+                created_at,
+                updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            job["id"],
+            job["project_id"],
+            job["reference_image_path"],
+            job["model_name"],
+            job["status"],
+            job["parameters_json"],
+            job["result_asset_id"],
+            job["error_message"],
+            job["created_at"],
+            job["updated_at"]
+        ))
+
+
+def get_generation_job(job_id):
+    with get_connection() as connection:
+        row = connection.execute("""
+            SELECT * FROM generation_jobs
+            WHERE id = ?
+        """, (job_id,)).fetchone()
+
+        return dict(row) if row else None
+
+
+def get_project_generation_jobs(project_id):
+    with get_connection() as connection:
+        rows = connection.execute("""
+            SELECT * FROM generation_jobs
+            WHERE project_id = ?
+            ORDER BY created_at DESC
+        """, (project_id,)).fetchall()
+
+        return [dict(row) for row in rows]
+
+
+def update_generation_job(
+    job_id,
+    status,
+    updated_at,
+    result_asset_id=None,
+    error_message=""
+):
+    with get_connection() as connection:
+        cursor = connection.execute("""
+            UPDATE generation_jobs
+            SET
+                status = ?,
+                updated_at = ?,
+                result_asset_id = ?,
+                error_message = ?
+            WHERE id = ?
+        """, (
+            status,
+            updated_at,
+            result_asset_id,
+            error_message,
+            job_id
+        ))
+
+        return cursor.rowcount > 0

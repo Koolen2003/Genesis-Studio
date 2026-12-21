@@ -19,10 +19,14 @@ from database import (
     create_asset,
     get_project_assets,
     get_asset,
-    delete_asset
+    delete_asset,
+    create_generation_job,
+    get_generation_job,
+    get_project_generation_jobs,
+    update_generation_job
 )
-from models import ProjectCreate
 
+from models import ProjectCreate, GenerationCreate
 
 # Project directories
 BASE_DIR = Path(__file__).resolve().parent
@@ -384,4 +388,96 @@ def remove_project_asset(asset_id: str):
     return {
         "status": "success",
         "message": "Asset deleted successfully"
+    }
+
+
+
+# -----------------------------
+# AI GENERATION JOB MANAGEMENT
+# -----------------------------
+
+import json
+
+
+@app.post(
+    "/api/projects/{project_id}/generations",
+    status_code=201
+)
+def submit_generation(
+    project_id: str,
+    request: GenerationCreate
+):
+    # Check project
+    project = get_project(project_id)
+
+    if not project:
+        raise HTTPException(404, "Project not found")
+
+    # Find uploaded reference image
+    image_matches = list(
+        UPLOAD_DIR.glob(request.file_id + ".*")
+    )
+
+    if not image_matches:
+        raise HTTPException(
+            404,
+            "Reference image not found. Upload the image first."
+        )
+
+    image_path = image_matches[0].resolve()
+
+    # Prevent access outside the upload directory
+    if not image_path.is_relative_to(UPLOAD_DIR.resolve()):
+        raise HTTPException(400, "Invalid reference image path")
+
+    if not image_path.is_file():
+        raise HTTPException(404, "Reference image is missing")
+
+    now = datetime.now(timezone.utc).isoformat()
+
+    job = {
+        "id": uuid4().hex,
+        "project_id": project_id,
+        "reference_image_path": str(image_path.relative_to(BASE_DIR)),
+        "model_name": request.model_name,
+        "status": "queued",
+        "parameters_json": json.dumps({}),
+        "result_asset_id": None,
+        "error_message": "",
+        "created_at": now,
+        "updated_at": now
+    }
+
+    create_generation_job(job)
+
+    return {
+        "status": "success",
+        "message": "Generation job added to queue",
+        "job": job
+    }
+
+
+@app.get("/api/generations/{job_id}")
+def read_generation_job(job_id: str):
+
+    job = get_generation_job(job_id)
+
+    if not job:
+        raise HTTPException(404, "Generation job not found")
+
+    return {
+        "status": "success",
+        "job": job
+    }
+
+
+@app.get("/api/projects/{project_id}/generations")
+def list_generation_jobs(project_id: str):
+
+    if not get_project(project_id):
+        raise HTTPException(404, "Project not found")
+
+    return {
+        "status": "success",
+        "jobs": get_project_generation_jobs(project_id)
     }
